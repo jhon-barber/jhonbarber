@@ -839,6 +839,21 @@ const SCHEDULE = {
 // Horario que se usa cuando se abre un "martes especial" (igual al lunes)
 const MARTES_SCHEDULE_EXCEPCION = SCHEDULE[1];
 
+// ---- FECHAS CON HORARIO ESPECIAL (se repiten todos los años, "MM-DD") ----
+// 24 y 31 de diciembre: primera cita 6:00 am, última cita 9:00 pm,
+// con el almuerzo de siempre (12:40 a 1:40 pm).
+const HORARIO_FIN_DE_ANIO = {
+  blocks: [{start: 6*60, end: 12*60}, {start: 13*60+40, end: 21*60}],
+  almuerzo: {start: 12*60+40, end: 13*60+40}
+};
+const HORARIOS_ESPECIALES = {
+  "12-24": HORARIO_FIN_DE_ANIO,
+  "12-31": HORARIO_FIN_DE_ANIO
+};
+function horarioEspecial(dateStr){
+  return HORARIOS_ESPECIALES[dateStr.slice(5)] || null;
+}
+
 const APPS_SCRIPT_LISTO = !!WEBAPP_URL && !WEBAPP_URL.includes("PEGA_AQUI");
 
 const DIAS = ["Domingo","Lunes","Martes","Miércoles","Jueves","Viernes","Sábado"];
@@ -1317,7 +1332,9 @@ function generateSlots(dateStr){
   const day = dateFromStr(dateStr).getDay();
   if(festivoCerrado(dateStr)) return [];
   let sched = SCHEDULE[day];
-  if(day === 2){
+  if(horarioEspecial(dateStr)){
+    sched = horarioEspecial(dateStr);
+  }else if(day === 2){
     // Martes: abre si es martes especial o si es un festivo habilitado
     sched = (esMartesAbierto(dateStr) || festivoHabilitado(dateStr)) ? MARTES_SCHEDULE_EXCEPCION : null;
   }
@@ -1461,7 +1478,7 @@ function contarLibres(dateStr){
 function estadoDia(dateStr){
   const day = dateFromStr(dateStr).getDay();
   const blocked = isBlocked(dateStr);
-  const martesCerrado = (day === 2) && !esMartesAbierto(dateStr) && !festivoHabilitado(dateStr);
+  const martesCerrado = (day === 2) && !esMartesAbierto(dateStr) && !festivoHabilitado(dateStr) && !horarioEspecial(dateStr);
   const festivo = festivoCerrado(dateStr);
   if(blocked || martesCerrado || festivo) return { cerrado: true, festivo, libres: 0 };
   return { cerrado: false, libres: contarLibres(dateStr) };
@@ -1529,7 +1546,7 @@ function renderClientDay(){
 
   const day = dateFromStr(dateStr).getDay();
   const blocked = isBlocked(dateStr);
-  const martesCerrado = (day === 2) && !esMartesAbierto(dateStr) && !festivoHabilitado(dateStr);
+  const martesCerrado = (day === 2) && !esMartesAbierto(dateStr) && !festivoHabilitado(dateStr) && !horarioEspecial(dateStr);
   const festivo = festivoCerrado(dateStr);
 
   if(blocked || martesCerrado || festivo){
@@ -1556,6 +1573,7 @@ function renderClientDay(){
 
   let schedForText = SCHEDULE[day];
   if(day === 2) schedForText = MARTES_SCHEDULE_EXCEPCION;
+  if(horarioEspecial(dateStr)) schedForText = horarioEspecial(dateStr);
 
   diaInfo.style.display = "block";
   let horarioTexto = "sin horario";
@@ -1963,7 +1981,7 @@ fechaConsulta.addEventListener("change", () => {
 
   const blocked = isBlocked(dateStr);
   const day = dateFromStr(dateStr).getDay();
-  const martesCerrado = (day === 2) && !esMartesAbierto(dateStr);
+  const martesCerrado = (day === 2) && !esMartesAbierto(dateStr) && !horarioEspecial(dateStr);
   if(blocked || martesCerrado){
     availClosed.style.display = "block";
     availClosed.textContent = blocked
